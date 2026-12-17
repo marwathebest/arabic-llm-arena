@@ -3,7 +3,7 @@
 const I18N = {
   ar: {
     'nav.play': 'جرّب', 'nav.board': 'الترتيب', 'nav.how': 'كيف يعمل',
-    'hero.kicker': 'HUMAIN ضد OpenAI · تقييم أعمى',
+    'hero.kicker': 'HUMAIN ضد {vendor} · تقييم أعمى',
     'hero.title': 'أي نموذج <em>يفهمنا</em> أكثر؟',
     'hero.lede': 'اكتب سؤالك بالفصحى أو باللهجة السعودية. نموذجان يجيبان بدون أسمائهما، وأنت تختار الأفضل. كل تصويت يحدّث ترتيب Elo لكل فئة، ويقارن رأيك برأي حَكَم آلي.',
     'stats.rounds': 'جولة', 'stats.votes': 'تصويت', 'stats.agree': 'اتفاق البشر مع الحَكَم الآلي',
@@ -47,7 +47,7 @@ const I18N = {
   },
   en: {
     'nav.play': 'Play', 'nav.board': 'Leaderboard', 'nav.how': 'How it works',
-    'hero.kicker': 'HUMAIN vs OpenAI · blind evaluation',
+    'hero.kicker': 'HUMAIN vs {vendor} · blind evaluation',
     'hero.title': 'Which model <em>gets</em> Arabic better?',
     'hero.lede': 'Ask in Modern Standard Arabic or Saudi dialect. Two anonymous models answer, you pick the better one. Every vote updates a per-category Elo rating and is compared with an AI judge.',
     'stats.rounds': 'rounds', 'stats.votes': 'votes', 'stats.agree': 'human–AI judge agreement',
@@ -157,7 +157,8 @@ export function renderMarkdown(src) {
 // ── i18n / theme ─────────────────────────────────────────────────────────────
 
 function applyLang() {
-  for (const el of $$('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
+  const vendor = state.config?.models?.openai?.vendor ?? 'OpenAI';
+  for (const el of $$('[data-i18n]')) el.innerHTML = t(el.dataset.i18n, { vendor });
   $('#prompt').placeholder = t('play.placeholder');
   $('#langBtn').textContent = lang() === 'ar' ? 'EN' : 'عربي';
   renderCategories();

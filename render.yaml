@@ -16,6 +16,10 @@ services:
         fromDatabase:
           name: arena-db
           property: connectionString
+      # The global-model side: set OPENAI_API_KEY for OpenAI, or GEMINI_API_KEY for Google Gemini.
+      # Render asks for both; leave the one you don't use empty.
+      - key: GEMINI_API_KEY
+        sync: false
       - key: OPENAI_API_KEY
         sync: false
       - key: HUMAIN_API_KEY
@@ -36,8 +40,8 @@ services:
         value: "0.25"
       - key: OPENAI_PRICE_OUT
         value: "2.00"
-      - key: JUDGE_MODEL
-        value: gpt-5-mini
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
 
 databases:
   - name: arena-db

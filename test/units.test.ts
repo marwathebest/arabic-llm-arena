@@ -4,7 +4,7 @@ import { expectedScore, updateElo } from '../src/elo.ts';
 import { classify, normalizeArabic, arabicRatio } from '../src/classify.ts';
 import { SSEParser, sseMessage } from '../src/sse.ts';
 import { parseVerdict } from '../src/judge.ts';
-import { costOf, demoAnswer, getProviders } from '../src/providers.ts';
+import { costOf, demoAnswer, getProviders, tokenLimit } from '../src/providers.ts';
 
 test('elo: equal ratings give 50% and symmetric updates', () => {
   assert.equal(expectedScore(1000, 1000), 0.5);
@@ -86,4 +86,17 @@ test('providers: demo answers never reveal which model wrote them', () => {
     const text = demoAnswer(p[id], 'سؤال تجريبي', 'msa').toLowerCase();
     assert.ok(!text.includes('humain') && !text.includes('openai') && !text.includes('allam') && !text.includes('gpt'));
   }
+});
+
+test('providers: Gemini takes the global side when only a Gemini key is set', () => {
+  const g = getProviders({ GEMINI_API_KEY: 'g' } as any);
+  assert.equal(g.openai.live, true);
+  assert.equal(g.openai.vendor, 'Google');
+  assert.equal(g.openai.baseUrl, 'https://generativelanguage.googleapis.com/v1beta/openai');
+  assert.ok(g.openai.label.startsWith('Google · gemini'));
+  assert.deepEqual(tokenLimit(g.openai, 4000), { max_tokens: 4000 });
+
+  const o = getProviders({ GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'o' } as any);
+  assert.equal(o.openai.vendor, 'OpenAI');
+  assert.deepEqual(tokenLimit(o.openai, 4000), { max_completion_tokens: 4000 });
 });

@@ -18,6 +18,10 @@ export interface Env {
   OPENAI_MODEL?: string;
   OPENAI_PRICE_IN?: string;
   OPENAI_PRICE_OUT?: string;
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  GEMINI_PRICE_IN?: string;
+  GEMINI_PRICE_OUT?: string;
   JUDGE_MODEL?: string;
 }
 
@@ -28,6 +32,10 @@ export interface Provider {
   apiKey: string;
   model: string;
   authStyle: 'bearer' | 'api-key';
+  /** Company behind the model, shown in the UI after the vote. */
+  vendor: string;
+  /** The global side can be OpenAI or Google Gemini (through Gemini's OpenAI-compatible endpoint). */
+  dialect: 'openai' | 'gemini' | 'generic';
   /** USD per 1M tokens */
   priceIn: number;
   priceOut: number;
@@ -54,13 +62,23 @@ const num = (v: string | undefined, fallback: number) => {
   return Number.isFinite(n) ? n : fallback;
 };
 
+export const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
+export const GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
+
 export function getProviders(env: Env): Record<ModelId, Provider> {
   const humainKey = env.HUMAIN_API_KEY ?? '';
   const humainUrl = env.HUMAIN_BASE_URL ?? '';
   const openaiKey = env.OPENAI_API_KEY ?? '';
+  const geminiKey = env.GEMINI_API_KEY ?? '';
+  // The "global model" side is OpenAI when an OpenAI key is set, otherwise Gemini when a Gemini key is set.
+  // It keeps the id 'openai' so existing ratings and rows stay valid.
+  const useGemini = !openaiKey && Boolean(geminiKey);
+  const globalModel = useGemini ? env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL : env.OPENAI_MODEL || 'gpt-5-mini';
   return {
     humain: {
       id: 'humain',
+      vendor: 'HUMAIN',
+      dialect: 'generic',
       label: `HUMAIN · ${env.HUMAIN_MODEL || 'ALLaM'}`,
       baseUrl: humainUrl,
       apiKey: humainKey,
@@ -70,18 +88,43 @@ export function getProviders(env: Env): Record<ModelId, Provider> {
       priceOut: num(env.HUMAIN_PRICE_OUT, 0),
       live: Boolean(humainKey && humainUrl),
     },
-    openai: {
-      id: 'openai',
-      label: `OpenAI · ${env.OPENAI_MODEL || 'gpt-5-mini'}`,
-      baseUrl: env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
-      apiKey: openaiKey,
-      model: env.OPENAI_MODEL || 'gpt-5-mini',
-      authStyle: 'bearer',
-      priceIn: num(env.OPENAI_PRICE_IN, 0.25),
-      priceOut: num(env.OPENAI_PRICE_OUT, 2),
-      live: Boolean(openaiKey),
-    },
+    openai: useGemini
+      ? {
+          id: 'openai',
+          vendor: 'Google',
+          dialect: 'gemini',
+          label: `Google · ${globalModel}`,
+          baseUrl: GEMINI_BASE_URL,
+          apiKey: geminiKey,
+          model: globalModel,
+          authStyle: 'bearer',
+          priceIn: num(env.GEMINI_PRICE_IN, 0),
+          priceOut: num(env.GEMINI_PRICE_OUT, 0),
+          live: true,
+        }
+      : {
+          id: 'openai',
+          vendor: 'OpenAI',
+          dialect: 'openai',
+          label: `OpenAI · ${globalModel}`,
+          baseUrl: env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
+          apiKey: openaiKey,
+          model: globalModel,
+          authStyle: 'bearer',
+          priceIn: num(env.OPENAI_PRICE_IN, 0.25),
+          priceOut: num(env.OPENAI_PRICE_OUT, 2),
+          live: Boolean(openaiKey),
+        },
   };
+}
+
+/** Request fields that differ between providers. */
+export function tokenLimit(p: Provider, max: number): Record<string, unknown> {
+  // OpenAI's newer models only accept max_completion_tokens; Gemini and most others use max_tokens.
+  // Gemini Flash spends part of the budget on thinking, so it gets the larger limit too.
+  if (p.dialect === 'openai') return { max_completion_tokens: max };
+  if (p.dialect === 'gemini') return { max_tokens: max };
+  return { max_tokens: Math.min(max, 1200) };
 }
 
 export const SYSTEM_PROMPT =
@@ -117,13 +160,8 @@ export async function streamChat(
 
   const started = Date.now();
   const body: Record<string, unknown> = { model: p.model, messages, stream: true };
-  // OpenAI's newer models only accept max_completion_tokens; most other providers still use max_tokens.
-  if (p.id === 'openai') {
-    body.max_completion_tokens = 4000;
-    body.stream_options = { include_usage: true };
-  } else {
-    body.max_tokens = 1200;
-  }
+  Object.assign(body, tokenLimit(p, 4000));
+  if (p.dialect !== 'generic') body.stream_options = { include_usage: true };
 
   const res = await fetch(chatUrl(p), {
     method: 'POST',

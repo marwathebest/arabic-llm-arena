@@ -45,7 +45,9 @@ function config(env: Env): Response {
   return json({
     categories: CATEGORIES,
     maxPromptChars: MAX_PROMPT_CHARS,
-    models: Object.fromEntries(MODEL_IDS.map((id) => [id, { label: providers[id].label, live: providers[id].live }])),
+    models: Object.fromEntries(
+      MODEL_IDS.map((id) => [id, { label: providers[id].label, vendor: providers[id].vendor, live: providers[id].live }]),
+    ),
   });
 }
 
@@ -192,7 +194,7 @@ async function vote(req: Request, env: Env, ctx: ExecutionContext): Promise<Resp
 
   const providers = getProviders(env);
   ctx.waitUntil(
-    judge(providers.openai, env.JUDGE_MODEL || providers.openai.model, b.prompt, b.answer_a ?? '', b.answer_b ?? '')
+    judge(providers.openai, (providers.openai.dialect === 'openai' && env.JUDGE_MODEL) || providers.openai.model, b.prompt, b.answer_a ?? '', b.answer_b ?? '')
       .then((v) => env.DB.prepare(`UPDATE battles SET judge = ?, judge_reason = ? WHERE id = ?`).bind(v.winner, v.reason, battleId).run())
       .catch((err) => console.error('judge failed:', err)),
   );
