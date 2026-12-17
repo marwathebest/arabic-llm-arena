@@ -10,6 +10,8 @@ const DIALECT = new Set([
 ]);
 // Ambiguous words above ('لا', 'بس', 'يعني', 'حق', 'ذا') only count alongside a stronger marker.
 const WEAK_DIALECT = new Set(['لا', 'بس', 'يعني', 'حق', 'ذا', 'ذي', 'مو', 'ايه']);
+// Saudi question words never appear in MSA, so one of them is enough on its own.
+const DIALECT_QUESTION = new Set(['وش', 'ايش', 'وشو', 'شلون', 'وشلون', 'ليش', 'وين']);
 
 const CULTURE = [
   'الحج', 'العمره', 'رمضان', 'العيد', 'القران', 'حديث', 'الصلاه', 'المملكه', 'السعوديه', 'سعودي',
@@ -19,7 +21,10 @@ const CULTURE = [
 const TRANSLATION = ['ترجم', 'ترجمه', 'ترجمة', 'translate', 'translation', 'بالانجليزي', 'بالعربي', 'in english', 'in arabic'];
 // English keywords match whole words only ("api" must not match "capital").
 const CODE_WORDS = /\b(function|def|class|const|select|import|python|javascript|typescript|sql|html|css|react|node(js)?|api|regex|bug|error|json)\b/;
-const CODE_SNIPPETS = ['```', 'console.log', 'print(', '=>', 'كود', 'برمجه', 'برمج', 'داله', 'خطا برمجي'];
+const CODE_SNIPPETS = ['```', 'console.log', 'print(', '=>', 'خطا برمجي'];
+// Arabic code words count only as whole words, so a question *about* programming
+// ("وش أفضل طريقة أتعلم فيها البرمجة؟") stays in its language category.
+const CODE_WORDS_AR = new Set(['كود', 'الكود', 'كودا', 'داله', 'الداله', 'سكربت', 'سكريبت']);
 
 /** Strip diacritics and tatweel and unify alef/yaa/taa marbuta so matching is spelling-tolerant. */
 export function normalizeArabic(text: string): string {
@@ -44,13 +49,13 @@ export function classify(prompt: string): Category {
   const words = norm.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
   if (TRANSLATION.some((w) => norm.includes(normalizeArabic(w)))) return 'translation';
-  if (CODE_WORDS.test(norm) || CODE_SNIPPETS.some((w) => norm.includes(w))) return 'code';
+  if (CODE_WORDS.test(norm) || CODE_SNIPPETS.some((w) => norm.includes(w)) || words.some((w) => CODE_WORDS_AR.has(w))) return 'code';
 
   if (arabicRatio(prompt) < 0.5) return 'other';
 
   const strong = words.filter((w) => DIALECT.has(w) && !WEAK_DIALECT.has(w)).length;
   const weak = words.filter((w) => WEAK_DIALECT.has(w)).length;
-  const isDialect = strong >= 2 || (strong >= 1 && weak >= 1);
+  const isDialect = strong >= 2 || (strong >= 1 && weak >= 1) || words.some((w) => DIALECT_QUESTION.has(w));
 
   if (CULTURE.some((w) => norm.includes(normalizeArabic(w)))) return isDialect && strong >= 3 ? 'dialect' : 'culture';
   if (isDialect) return 'dialect';

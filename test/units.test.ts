@@ -30,12 +30,15 @@ test('elo: upset win moves more than expected win', () => {
 test('classify: Saudi dialect', () => {
   assert.equal(classify('وش افضل مطعم في الرياض؟ ابغى شي زين'), 'dialect');
   assert.equal(classify('ودي اسوي مشروع للبورتفوليو وش تنصحني'), 'dialect');
+  // Asking about programming in dialect is a dialect question, not a code task.
+  assert.equal(classify('وش أفضل طريقة أتعلم فيها البرمجة؟'), 'dialect');
 });
 
 test('classify: MSA, culture, code, translation, other', () => {
   assert.equal(classify('ما هي أسباب التغير المناخي وآثاره على المنطقة؟'), 'msa');
   assert.equal(classify('حدثني عن تاريخ الدرعية ودورها في تأسيس المملكة'), 'culture');
   assert.equal(classify('اكتب لي كود Python يرتب قائمة'), 'code');
+  assert.equal(classify('اكتب داله ترتب الأرقام'), 'code');
   assert.equal(classify('ترجم هذه الجملة إلى الإنجليزية: صباح الخير'), 'translation');
   assert.equal(classify('What is the capital of Japan?'), 'other');
 });
