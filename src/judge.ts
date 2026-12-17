@@ -1,4 +1,4 @@
-import { authHeaders, chatUrl, type Provider } from './providers.ts';
+import { authHeaders, chatUrl, tokenLimit, type Provider } from './providers.ts';
 import type { Outcome } from './elo.ts';
 
 export interface Verdict {
@@ -40,7 +40,7 @@ export function parseVerdict(raw: string): Verdict {
 export async function judge(p: Provider, model: string, prompt: string, a: string, b: string): Promise<Verdict> {
   if (!p.live) {
     const winner: Outcome = Math.abs(a.length - b.length) < 20 ? 'tie' : a.length > b.length ? 'a' : 'b';
-    return { winner, reason: 'وضع تجريبي: الحَكَم الآلي يختار الإجابة الأكثر تفصيلاً حتى يُضاف مفتاح OpenAI.' };
+    return { winner, reason: 'وضع تجريبي: الحَكَم الآلي يختار الإجابة الأكثر تفصيلاً حتى يُضاف مفتاح OpenAI أو Gemini.' };
   }
 
   const res = await fetch(chatUrl(p), {
@@ -48,7 +48,7 @@ export async function judge(p: Provider, model: string, prompt: string, a: strin
     headers: { 'Content-Type': 'application/json', ...authHeaders(p) },
     body: JSON.stringify({
       model,
-      max_completion_tokens: 4000,
+      ...tokenLimit(p, 4000),
       response_format: { type: 'json_schema', json_schema: SCHEMA },
       messages: [
         { role: 'system', content: JUDGE_INSTRUCTIONS },

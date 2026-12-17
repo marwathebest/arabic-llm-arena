@@ -80,6 +80,7 @@ Both sides speak the **OpenAI-compatible Chat Completions** format, so HUMAIN ca
 | `HUMAIN_AUTH_STYLE` | `bearer` (default) or `api-key` (Azure) |
 | `OPENAI_API_KEY` | Secret: `wrangler secret put OPENAI_API_KEY` |
 | `OPENAI_MODEL`, `JUDGE_MODEL` | Default `gpt-5-mini` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Use Google Gemini (default `gemini-3.8-flash`) through its OpenAI-compatible endpoint instead of OpenAI. It also judges the rounds. |
 | `*_PRICE_IN` / `*_PRICE_OUT` | USD per 1M tokens, used for cost tracking |
 
 ## Deploy on Render
@@ -87,7 +88,7 @@ Both sides speak the **OpenAI-compatible Chat Completions** format, so HUMAIN ca
 The same Worker code also runs on plain Node.js (`server/node.ts`), with Postgres in place of D1, so it can be hosted on Render:
 
 1. In Render: **New → Blueprint**, and pick this repository. `render.yaml` creates the web service and a free Postgres database.
-2. Render asks for `OPENAI_API_KEY`, `HUMAIN_API_KEY` and `HUMAIN_BASE_URL`. Paste them there. A side with no key runs in demo mode.
+2. Render asks for `HUMAIN_API_KEY`, `HUMAIN_BASE_URL`, and either `GEMINI_API_KEY` or `OPENAI_API_KEY` for the global-model side (Gemini is used when there is no OpenAI key). Paste them there. A side with no key runs in demo mode.
 3. Deploy. The tables are created on first start.
 
 Run the Node version locally with `npm start` (it uses a local SQLite file when `DATABASE_URL` is not set).
