@@ -62,7 +62,7 @@ async function startBattle(req: Request, env: Env, ctx: ExecutionContext): Promi
   const ipHash = await sha256(`arena:${req.headers.get('CF-Connecting-IP') ?? 'local'}`);
   const now = Date.now();
   const counts = await env.DB.prepare(
-    `SELECT SUM(created_at > ?1) AS minute, COUNT(*) AS day FROM battles WHERE ip_hash = ?2 AND created_at > ?3`,
+    `SELECT SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS minute, COUNT(*) AS day FROM battles WHERE ip_hash = ?2 AND created_at > ?3`,
   )
     .bind(now - 60_000, ipHash, now - 86_400_000)
     .first<{ minute: number | null; day: number }>();
@@ -215,7 +215,7 @@ async function vote(req: Request, env: Env, ctx: ExecutionContext): Promise<Resp
 async function applyElo(env: Env, category: string, modelA: ModelId, modelB: ModelId, outcome: Outcome) {
   await env.DB.batch(
     [modelA, modelB].map((m) =>
-      env.DB.prepare(`INSERT OR IGNORE INTO ratings (category, model, rating) VALUES (?, ?, ?)`).bind(category, m, START_RATING),
+      env.DB.prepare(`INSERT INTO ratings (category, model, rating) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`).bind(category, m, START_RATING),
     ),
   );
   const rows = await env.DB.prepare(`SELECT model, rating FROM ratings WHERE category = ? AND model IN (?, ?)`)
@@ -257,9 +257,9 @@ async function leaderboard(env: Env): Promise<Response> {
         SELECT model_a AS model, ttft_a AS ttft, total_a AS total, cost_a AS cost, tokens_a AS tokens FROM battles WHERE answer_a IS NOT NULL
         UNION ALL
         SELECT model_b, ttft_b, total_b, cost_b, tokens_b FROM battles WHERE answer_b IS NOT NULL
-      ) GROUP BY model`),
-    env.DB.prepare(`SELECT COUNT(*) AS judged, SUM(winner = judge) AS agreed FROM battles WHERE winner IS NOT NULL AND judge IS NOT NULL`),
-    env.DB.prepare(`SELECT COUNT(*) AS rounds, SUM(winner IS NOT NULL) AS votes FROM battles`),
+      ) AS sides GROUP BY model`),
+    env.DB.prepare(`SELECT COUNT(*) AS judged, SUM(CASE WHEN winner = judge THEN 1 ELSE 0 END) AS agreed FROM battles WHERE winner IS NOT NULL AND judge IS NOT NULL`),
+    env.DB.prepare(`SELECT COUNT(*) AS rounds, SUM(CASE WHEN winner IS NOT NULL THEN 1 ELSE 0 END) AS votes FROM battles`),
   ]);
 
   type RatingRow = { category: string; model: ModelId; rating: number; wins: number; losses: number; ties: number };

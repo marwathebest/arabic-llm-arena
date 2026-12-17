@@ -82,7 +82,19 @@ Both sides speak the **OpenAI-compatible Chat Completions** format, so HUMAIN ca
 | `OPENAI_MODEL`, `JUDGE_MODEL` | Default `gpt-5-mini` |
 | `*_PRICE_IN` / `*_PRICE_OUT` | USD per 1M tokens, used for cost tracking |
 
-## Deploy
+## Deploy on Render
+
+The same Worker code also runs on plain Node.js (`server/node.ts`), with Postgres in place of D1, so it can be hosted on Render:
+
+1. In Render: **New → Blueprint**, and pick this repository. `render.yaml` creates the web service and a free Postgres database.
+2. Render asks for `OPENAI_API_KEY`, `HUMAIN_API_KEY` and `HUMAIN_BASE_URL`. Paste them there. A side with no key runs in demo mode.
+3. Deploy. The tables are created on first start.
+
+Run the Node version locally with `npm start` (it uses a local SQLite file when `DATABASE_URL` is not set).
+
+> Render's free Postgres expires after 30 days, and the free web service sleeps after 15 idle minutes (the first visit after that takes about a minute). Export the votes before the database expires.
+
+## Deploy on Cloudflare
 
 ```bash
 npx wrangler login
